@@ -11,6 +11,9 @@ import Dashboard from "@/pages/dashboard";
 import Patients from "@/pages/patients";
 import PatientDetail from "@/pages/patient-detail";
 import Analysis from "@/pages/analysis";
+import Alerts from "@/pages/alerts";
+import Reports from "@/pages/reports";
+import Settings from "@/pages/settings";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -20,9 +23,9 @@ function Router() {
       <Route path="/patients" component={Patients} />
       <Route path="/patient/:id" component={PatientDetail} />
       <Route path="/analysis" component={Analysis} />
-      <Route path="/alerts" component={Dashboard} />
-      <Route path="/reports" component={Dashboard} />
-      <Route path="/settings" component={Dashboard} />
+      <Route path="/alerts" component={Alerts} />
+      <Route path="/reports" component={Reports} />
+      <Route path="/settings" component={Settings} />
       <Route component={NotFound} />
     </Switch>
   );
