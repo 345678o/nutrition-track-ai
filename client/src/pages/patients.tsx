@@ -3,9 +3,11 @@ import { PatientCard } from "@/components/patient-card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Search, Plus } from "lucide-react";
+import { useLocation } from "wouter";
 
 export default function Patients() {
   const [searchQuery, setSearchQuery] = useState("");
+  const [, setLocation] = useLocation();
 
   //todo: remove mock functionality
   const patients = [
@@ -114,7 +116,7 @@ export default function Patients() {
           <PatientCard
             key={patient.id}
             {...patient}
-            onClick={() => console.log("View patient:", patient.id)}
+            onClick={() => setLocation(`/patient/${patient.id}`)}
           />
         ))}
       </div>

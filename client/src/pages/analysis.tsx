@@ -12,6 +12,12 @@ export default function Analysis() {
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [showResults, setShowResults] = useState(false);
+  const [healthData, setHealthData] = useState({
+    weight: "",
+    height: "",
+    hemoglobin: "",
+    albumin: "",
+  });
 
   //todo: remove mock functionality
   const mockAnalysisResult = {
@@ -54,6 +60,16 @@ export default function Analysis() {
   ];
 
   const handleAnalyze = () => {
+    setIsAnalyzing(true);
+    //todo: remove mock functionality - replace with actual API call
+    setTimeout(() => {
+      setIsAnalyzing(false);
+      setShowResults(true);
+    }, 2000);
+  };
+
+  const handleHealthDataAnalyze = (e: React.FormEvent) => {
+    e.preventDefault();
     setIsAnalyzing(true);
     //todo: remove mock functionality - replace with actual API call
     setTimeout(() => {
@@ -131,7 +147,7 @@ export default function Analysis() {
               <CardTitle className="text-lg">Enter Health Data</CardTitle>
             </CardHeader>
             <CardContent>
-              <form className="space-y-4">
+              <form onSubmit={handleHealthDataAnalyze} className="space-y-4">
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2">
                     <Label htmlFor="weight">Weight (kg)</Label>
@@ -140,6 +156,8 @@ export default function Analysis() {
                       type="number"
                       step="0.1"
                       placeholder="52.5"
+                      value={healthData.weight}
+                      onChange={(e) => setHealthData({ ...healthData, weight: e.target.value })}
                       data-testid="input-weight"
                     />
                   </div>
@@ -149,6 +167,8 @@ export default function Analysis() {
                       id="height"
                       type="number"
                       placeholder="165"
+                      value={healthData.height}
+                      onChange={(e) => setHealthData({ ...healthData, height: e.target.value })}
                       data-testid="input-height"
                     />
                   </div>
@@ -159,6 +179,8 @@ export default function Analysis() {
                       type="number"
                       step="0.1"
                       placeholder="11.2"
+                      value={healthData.hemoglobin}
+                      onChange={(e) => setHealthData({ ...healthData, hemoglobin: e.target.value })}
                       data-testid="input-hemoglobin"
                     />
                   </div>
@@ -169,16 +191,33 @@ export default function Analysis() {
                       type="number"
                       step="0.1"
                       placeholder="3.2"
+                      value={healthData.albumin}
+                      onChange={(e) => setHealthData({ ...healthData, albumin: e.target.value })}
                       data-testid="input-albumin"
                     />
                   </div>
                 </div>
-                <Button className="w-full" data-testid="button-analyze-health">
-                  Analyze Health Data
+                <Button 
+                  type="submit" 
+                  className="w-full" 
+                  disabled={isAnalyzing}
+                  data-testid="button-analyze-health"
+                >
+                  {isAnalyzing ? "Analyzing..." : "Analyze Health Data"}
                 </Button>
               </form>
             </CardContent>
           </Card>
+
+          {showResults && (
+            <div className="space-y-6">
+              <AnalysisResult {...mockAnalysisResult} />
+              <NutritionRecommendations
+                deficiencies={mockAnalysisResult.deficiencies}
+                recommendations={mockRecommendations}
+              />
+            </div>
+          )}
         </TabsContent>
       </Tabs>
     </div>

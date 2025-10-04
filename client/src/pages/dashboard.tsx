@@ -3,6 +3,7 @@ import { PatientCard } from "@/components/patient-card";
 import { AlertCard } from "@/components/alert-card";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Users, TrendingUp, AlertTriangle, Activity } from "lucide-react";
+import { useLocation } from "wouter";
 
 export default function Dashboard() {
   //todo: remove mock functionality
@@ -42,7 +43,7 @@ export default function Dashboard() {
     },
   ]);
 
-  const [alerts] = useState([
+  const [alerts, setAlerts] = useState([
     {
       id: "1",
       patientName: "Michael Chen",
@@ -58,6 +59,12 @@ export default function Dashboard() {
       timestamp: "2 hours ago",
     },
   ]);
+
+  const [, setLocation] = useLocation();
+
+  const handleDismissAlert = (alertId: string) => {
+    setAlerts(alerts.filter(alert => alert.id !== alertId));
+  };
 
   const stats = [
     {
@@ -134,14 +141,23 @@ export default function Dashboard() {
           <div>
             <h2 className="text-xl font-semibold mb-4">Recent Alerts</h2>
             <div className="space-y-3">
-              {alerts.map((alert) => (
-                <AlertCard
-                  key={alert.id}
-                  {...alert}
-                  onDismiss={() => console.log("Dismiss alert:", alert.id)}
-                  onView={() => console.log("View patient:", alert.patientName)}
-                />
-              ))}
+              {alerts.length > 0 ? (
+                alerts.map((alert) => (
+                  <AlertCard
+                    key={alert.id}
+                    {...alert}
+                    onDismiss={() => handleDismissAlert(alert.id)}
+                    onView={() => {
+                      const patient = patients.find(p => p.name === alert.patientName);
+                      if (patient) setLocation(`/patient/${patient.id}`);
+                    }}
+                  />
+                ))
+              ) : (
+                <div className="text-center py-8 text-muted-foreground">
+                  No active alerts
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -155,7 +171,7 @@ export default function Dashboard() {
                 <PatientCard
                   key={patient.id}
                   {...patient}
-                  onClick={() => console.log("View patient:", patient.id)}
+                  onClick={() => setLocation(`/patient/${patient.id}`)}
                 />
               ))}
           </div>
