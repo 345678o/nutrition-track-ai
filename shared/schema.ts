@@ -30,6 +30,26 @@ export const healthRecords = pgTable("health_records", {
   analysisResults: jsonb("analysis_results"),
 });
 
+export const assessments = pgTable("assessments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  patientId: varchar("patient_id").notNull(),
+  date: timestamp("date").defaultNow(),
+  weight: decimal("weight", { precision: 5, scale: 2 }),
+  height: decimal("height", { precision: 5, scale: 2 }),
+  age: integer("age").notNull(),
+  gender: text("gender").notNull(),
+  recentWeightLoss: text("recent_weight_loss"),
+  appetiteLoss: text("appetite_loss"),
+  mobility: text("mobility"),
+  stress: text("stress"),
+  neuropsychological: text("neuropsychological"),
+  acuteIllness: text("acute_illness"),
+  bmi: decimal("bmi", { precision: 4, scale: 2 }),
+  riskScore: integer("risk_score").default(0),
+  riskCategory: text("risk_category").notNull(),
+  recommendations: jsonb("recommendations").array(),
+});
+
 export const insertPatientSchema = createInsertSchema(patients).omit({
   id: true,
   createdAt: true,
@@ -39,10 +59,16 @@ export const insertHealthRecordSchema = createInsertSchema(healthRecords).omit({
   id: true,
 });
 
+export const insertAssessmentSchema = createInsertSchema(assessments).omit({
+  id: true,
+});
+
 export type InsertPatient = z.infer<typeof insertPatientSchema>;
 export type Patient = typeof patients.$inferSelect;
 export type InsertHealthRecord = z.infer<typeof insertHealthRecordSchema>;
 export type HealthRecord = typeof healthRecords.$inferSelect;
+export type InsertAssessment = z.infer<typeof insertAssessmentSchema>;
+export type Assessment = typeof assessments.$inferSelect;
 
 export type AnalysisResult = {
   malnutritionType: string;
@@ -51,4 +77,5 @@ export type AnalysisResult = {
   deficiencies: string[];
   recommendations: string[];
   physicalIndicators: string[];
+  riskScore: number;
 };

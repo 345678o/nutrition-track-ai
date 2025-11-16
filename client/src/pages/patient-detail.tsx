@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import { HealthMetrics } from "@/components/health-metrics";
 import { TrendChart } from "@/components/trend-chart";
 import { RiskScoreDisplay } from "@/components/risk-score-display";
@@ -7,41 +8,98 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ArrowLeft, Calendar, User } from "lucide-react";
-import { Link } from "wouter";
+import { Link, useParams } from "wouter";
+import type { Patient, HealthRecord } from "@shared/schema";
+
+type Recommendation = {
+  category: "diet" | "supplement" | "monitor";
+  text: string;
+};
 
 export default function PatientDetail() {
-  //todo: remove mock functionality
-  const patient = {
-    id: "1",
-    name: "Sarah Johnson",
-    age: 45,
-    gender: "Female",
-    status: "moderate" as const,
+  const [patient, setPatient] = useState<Patient | null>(null);
+  const [healthRecords, setHealthRecords] = useState<HealthRecord[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const params = useParams<{ id: string }>();
+
+  useEffect(() => {
+    const fetchPatientData = async () => {
+      if (!params?.id) return;
+
+      try {
+        // Fetch patient details
+        const patientResponse = await fetch(`/api/patients/${params.id}`);
+        if (patientResponse.ok) {
+          const patientData = await patientResponse.json();
+          setPatient(patientData);
+        }
+
+        // Fetch health records
+        const recordsResponse = await fetch(`/api/patients/${params.id}/health-records`);
+        if (recordsResponse.ok) {
+          const recordsData = await recordsResponse.json();
+          setHealthRecords(recordsData);
+        }
+      } catch (error) {
+        console.error("Failed to fetch patient data:", error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchPatientData();
+  }, [params?.id]);
+
+  // Generate trend data from health records
+  const generateTrendData = () => {
+    if (healthRecords.length === 0) return [];
+
+    return healthRecords
+      .sort((a, b) => new Date(a.recordDate || 0).getTime() - new Date(b.recordDate || 0).getTime())
+      .map((record, index) => {
+        const weight = record.weight ? parseFloat(record.weight) : 0;
+        const height = patient?.height ? parseFloat(patient.height) : 0;
+        const bmi = weight && height ? Number((weight / Math.pow(height / 100, 2)).toFixed(1)) : (patient?.bmi ? parseFloat(patient.bmi) : 0);
+        
+        return {
+          date: `Week ${index + 1}`,
+          weight,
+          bmi,
+          hemoglobin: record.hemoglobin ? parseFloat(record.hemoglobin) : 0,
+          albumin: record.albumin ? parseFloat(record.albumin) : 0,
+          riskScore: (record.analysisResults as any)?.severity === 'severe' ? 85 : 
+                     (record.analysisResults as any)?.severity === 'moderate' ? 60 : 
+                     (record.analysisResults as any)?.severity === 'mild' ? 40 : 25,
+        };
+      });
   };
 
-  const weightData = [
-    { date: "Week 1", weight: 58.5, bmi: 21.2, riskScore: 35 },
-    { date: "Week 2", weight: 57.2, bmi: 20.7, riskScore: 42 },
-    { date: "Week 3", weight: 55.8, bmi: 20.2, riskScore: 50 },
-    { date: "Week 4", weight: 54.1, bmi: 19.6, riskScore: 58 },
-    { date: "Week 5", weight: 52.5, bmi: 19.0, riskScore: 65 },
-    { date: "Week 6", weight: 51.2, bmi: 18.5, riskScore: 72 },
-  ];
+  // Generate recommendations from health records
+  const generateRecommendations = (): Recommendation[] => {
+    if (healthRecords.length === 0) return [];
 
-  const recommendations = [
-    {
-      category: "diet" as const,
-      text: "Increase protein intake to 1.2g/kg body weight daily. Include lean meats, fish, eggs, and legumes.",
-    },
-    {
-      category: "supplement" as const,
-      text: "Iron supplement: 325mg ferrous sulfate once daily with vitamin C for better absorption.",
-    },
-    {
-      category: "monitor" as const,
-      text: "Weekly weight checks and monthly blood work to track hemoglobin and albumin levels.",
-    },
-  ];
+    const latestRecord = healthRecords[healthRecords.length - 1];
+    const analysisResults = latestRecord?.analysisResults as any;
+    
+    if (!analysisResults) return [];
+
+    const recommendations: Recommendation[] = [];
+    
+    if (analysisResults.recommendations) {
+      analysisResults.recommendations.forEach((rec: string, index: number) => {
+        let category: "diet" | "supplement" | "monitor" = "monitor";
+        if (rec.toLowerCase().includes("protein") || rec.toLowerCase().includes("intake")) {
+          category = "diet";
+        } else if (rec.toLowerCase().includes("supplement") || rec.toLowerCase().includes("vitamin")) {
+          category = "supplement";
+        }
+        
+        recommendations.push({ category, text: rec });
+      });
+    }
+
+    return recommendations;
+  };
 
   const statusConfig = {
     normal: { label: "Normal", className: "bg-severity-healthy/10 text-severity-healthy border-severity-healthy/20" },
@@ -50,6 +108,33 @@ export default function PatientDetail() {
     severe: { label: "Severe", className: "bg-severity-critical/10 text-severity-critical border-severity-critical/20" },
     critical: { label: "Critical", className: "bg-severity-critical/20 text-severity-critical border-severity-critical" },
   };
+
+  if (isLoading) {
+    return (
+      <div className="space-y-6">
+        <div className="text-center py-12">
+          <p className="text-muted-foreground">Loading patient details...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!patient) {
+    return (
+      <div className="space-y-6">
+        <div className="text-center py-12">
+          <p className="text-muted-foreground">Patient not found</p>
+          <Link href="/patients">
+            <Button className="mt-4">Back to Patients</Button>
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const weightData = generateTrendData();
+  const recommendations = generateRecommendations();
+  const latestRecord = healthRecords[healthRecords.length - 1];
 
   return (
     <div className="space-y-6">
@@ -70,27 +155,31 @@ export default function PatientDetail() {
             </span>
             <span className="flex items-center gap-1">
               <Calendar className="h-4 w-4" />
-              Last visit: 2 days ago
+              Last visit: {patient.lastAssessment 
+                ? `${Math.floor((Date.now() - new Date(patient.lastAssessment).getTime()) / (1000 * 60 * 60 * 24))} days ago`
+                : "Never"
+              }
             </span>
           </div>
         </div>
-        <Badge variant="outline" className={statusConfig[patient.status].className}>
-          {statusConfig[patient.status].label}
+        <Badge variant="outline" className={statusConfig[patient.status as keyof typeof statusConfig]?.className}>
+          {statusConfig[patient.status as keyof typeof statusConfig]?.label || "Unknown"}
         </Badge>
       </div>
 
       <HealthMetrics
-        weight={52.5}
-        height={165}
-        bmi={19.3}
-        hemoglobin={11.2}
-        weightChange={-5}
-        bmiChange={-3}
+        weight={patient.weight ? parseFloat(patient.weight) : 0}
+        height={patient.height ? parseFloat(patient.height) : 0}
+        bmi={patient.bmi ? parseFloat(patient.bmi) : 0}
+        hemoglobin={latestRecord?.hemoglobin ? parseFloat(latestRecord.hemoglobin) : 0}
+        albumin={latestRecord?.albumin ? parseFloat(latestRecord.albumin) : 0}
+        weightChange={weightData.length > 1 ? weightData[weightData.length - 1].weight - weightData[0].weight : 0}
+        bmiChange={weightData.length > 1 ? weightData[weightData.length - 1].bmi - weightData[0].bmi : 0}
       />
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="flex items-center justify-center p-6">
-          <RiskScoreDisplay score={72} size="md" />
+          <RiskScoreDisplay score={patient.riskScore || 0} size="md" />
         </Card>
 
         <div className="lg:col-span-2">
@@ -103,15 +192,38 @@ export default function PatientDetail() {
         </div>
       </div>
 
-      <TrendChart
-        data={weightData}
-        title="Risk Score Progression"
-        dataKey="riskScore"
-        color="hsl(var(--chart-4))"
-      />
+      <div className="grid gap-6 lg:grid-cols-2">
+        <TrendChart
+          data={weightData}
+          title="BMI Progression"
+          dataKey="bmi"
+          color="hsl(var(--chart-2))"
+        />
+        <TrendChart
+          data={weightData}
+          title="Risk Score Progression"
+          dataKey="riskScore"
+          color="hsl(var(--chart-4))"
+        />
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <TrendChart
+          data={weightData}
+          title="Hemoglobin Levels"
+          dataKey="hemoglobin"
+          color="hsl(var(--chart-3))"
+        />
+        <TrendChart
+          data={weightData}
+          title="Albumin Levels"
+          dataKey="albumin"
+          color="hsl(var(--chart-5))"
+        />
+      </div>
 
       <NutritionRecommendations
-        deficiencies={["Protein", "Iron", "Vitamin B12"]}
+        deficiencies={(latestRecord?.analysisResults as any)?.deficiencies || []}
         recommendations={recommendations}
       />
     </div>

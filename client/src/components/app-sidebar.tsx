@@ -1,18 +1,33 @@
-import { LayoutDashboard, Users, Activity, AlertCircle, Settings, FileText } from "lucide-react";
+import { useAuth } from "@/contexts/auth-context";
+import { useLocation } from "wouter";
+import { Link } from "wouter";
 import {
   Sidebar,
   SidebarContent,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
+  SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarHeader,
 } from "@/components/ui/sidebar";
-import { Link, useLocation } from "wouter";
+import {
+  LayoutDashboard,
+  Users,
+  Calculator,
+  TrendingUp,
+  AlertCircle,
+  FileText,
+  Settings,
+  User,
+  Activity,
+  Heart,
+  Calendar,
+  Pill,
+} from "lucide-react";
 
-const menuItems = [
+const doctorMenuItems = [
   {
     title: "Dashboard",
     url: "/",
@@ -24,9 +39,14 @@ const menuItems = [
     icon: Users,
   },
   {
+    title: "Risk Assessment",
+    url: "/risk-assessment",
+    icon: Calculator,
+  },
+  {
     title: "Analysis",
     url: "/analysis",
-    icon: Activity,
+    icon: TrendingUp,
   },
   {
     title: "Alerts",
@@ -45,8 +65,44 @@ const menuItems = [
   },
 ];
 
+const patientMenuItems = [
+  {
+    title: "Overview",
+    url: "/portal",
+    icon: User,
+  },
+  {
+    title: "AI Analysis",
+    url: "/portal/analysis",
+    icon: TrendingUp,
+  },
+  {
+    title: "Risk Assessment",
+    url: "/portal/risk-assessment",
+    icon: Calculator,
+  },
+  {
+    title: "Health Metrics",
+    url: "/portal#metrics",
+    icon: Activity,
+  },
+  {
+    title: "Medications",
+    url: "/portal#medications",
+    icon: Pill,
+  },
+  {
+    title: "Appointments",
+    url: "/portal#appointments",
+    icon: Calendar,
+  },
+];
+
 export function AppSidebar() {
   const [location] = useLocation();
+  const { userType } = useAuth();
+
+  const menuItems = userType === "doctor" ? doctorMenuItems : patientMenuItems;
 
   return (
     <Sidebar>
@@ -66,7 +122,7 @@ export function AppSidebar() {
           <SidebarGroupLabel>Navigation</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {menuItems.map((item) => (
+              {menuItems.map((item: any) => (
                 <SidebarMenuItem key={item.title}>
                   <SidebarMenuButton
                     asChild

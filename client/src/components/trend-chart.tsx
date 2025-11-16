@@ -6,12 +6,14 @@ type DataPoint = {
   weight?: number;
   bmi?: number;
   riskScore?: number;
+  hemoglobin?: number;
+  albumin?: number;
 };
 
 type TrendChartProps = {
   data: DataPoint[];
   title: string;
-  dataKey: "weight" | "bmi" | "riskScore";
+  dataKey: "weight" | "bmi" | "riskScore" | "hemoglobin" | "albumin";
   color?: string;
 };
 
@@ -24,6 +26,10 @@ export function TrendChart({ data, title, dataKey, color = "hsl(var(--chart-1))"
         return "BMI";
       case "riskScore":
         return "Risk Score";
+      case "hemoglobin":
+        return "Hemoglobin (g/dL)";
+      case "albumin":
+        return "Albumin (g/dL)";
       default:
         return key;
     }

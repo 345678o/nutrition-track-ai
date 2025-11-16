@@ -1,82 +1,95 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { PatientCard } from "@/components/patient-card";
 import { AlertCard } from "@/components/alert-card";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Users, TrendingUp, AlertTriangle, Activity } from "lucide-react";
 import { useLocation } from "wouter";
+import type { Patient } from "@shared/schema";
+
+type Alert = {
+  id: string;
+  patientName: string;
+  severity: "critical" | "warning" | "info";
+  message: string;
+  timestamp: string;
+};
 
 export default function Dashboard() {
-  //todo: remove mock functionality
-  const [patients] = useState([
-    {
-      id: "1",
-      name: "Sarah Johnson",
-      age: 45,
-      gender: "Female",
-      riskScore: 72,
-      status: "moderate" as const,
-      lastAssessment: "2 days ago",
-      bmi: 17.5,
-      trend: "up" as const,
-    },
-    {
-      id: "2",
-      name: "Michael Chen",
-      age: 38,
-      gender: "Male",
-      riskScore: 85,
-      status: "severe" as const,
-      lastAssessment: "1 day ago",
-      bmi: 16.2,
-      trend: "up" as const,
-    },
-    {
-      id: "3",
-      name: "Emma Wilson",
-      age: 52,
-      gender: "Female",
-      riskScore: 42,
-      status: "mild" as const,
-      lastAssessment: "3 days ago",
-      bmi: 18.9,
-      trend: "down" as const,
-    },
-  ]);
-
-  const [alerts, setAlerts] = useState([
-    {
-      id: "1",
-      patientName: "Michael Chen",
-      severity: "critical" as const,
-      message: "Severe protein-energy malnutrition detected. BMI dropped to 16.2. Immediate intervention required.",
-      timestamp: "5 minutes ago",
-    },
-    {
-      id: "2",
-      patientName: "Sarah Johnson",
-      severity: "warning" as const,
-      message: "Risk score increased to 72. Monitor weight and nutritional intake closely.",
-      timestamp: "2 hours ago",
-    },
-  ]);
-
+  const [patients, setPatients] = useState<Patient[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [, setLocation] = useLocation();
 
-  const handleDismissAlert = (alertId: string) => {
-    setAlerts(alerts.filter(alert => alert.id !== alertId));
+  useEffect(() => {
+    const fetchPatients = async () => {
+      try {
+        const response = await fetch("/api/patients");
+        if (response.ok) {
+          const data = await response.json();
+          setPatients(data);
+        }
+      } catch (error) {
+        console.error("Failed to fetch patients:", error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchPatients();
+  }, []);
+
+  // Generate alerts based on patient data
+  const generateAlerts = (): Alert[] => {
+    const alerts: Alert[] = [];
+    
+    patients.forEach(patient => {
+      if (patient.riskScore && patient.riskScore >= 80) {
+        alerts.push({
+          id: `critical-${patient.id}`,
+          patientName: patient.name,
+          severity: "critical",
+          message: `Severe malnutrition risk detected. Risk score: ${patient.riskScore}. Immediate intervention required.`,
+          timestamp: "5 minutes ago",
+        });
+      } else if (patient.riskScore && patient.riskScore >= 60) {
+        alerts.push({
+          id: `warning-${patient.id}`,
+          patientName: patient.name,
+          severity: "warning",
+          message: `Risk score increased to ${patient.riskScore}. Monitor weight and nutritional intake closely.`,
+          timestamp: "2 hours ago",
+        });
+      }
+    });
+
+    return alerts;
   };
+
+  const alerts = generateAlerts();
+
+  const handleDismissAlert = (alertId: string) => {
+    // In a real app, this would update the backend
+    console.log("Dismiss alert:", alertId);
+  };
+
+  // Calculate stats from real patient data
+  const totalPatients = patients.length;
+  const highRiskPatients = patients.filter(p => p.riskScore && p.riskScore >= 60).length;
+  const activeCases = patients.filter(p => p.status !== "normal").length;
+  const avgRiskScore = patients.length > 0 
+    ? Math.round(patients.reduce((sum, p) => sum + (p.riskScore || 0), 0) / patients.length)
+    : 0;
 
   const stats = [
     {
       title: "Total Patients",
-      value: "124",
+      value: totalPatients.toString(),
       icon: Users,
       trend: "+12%",
       trendUp: true,
     },
     {
       title: "High Risk",
-      value: "23",
+      value: highRiskPatients.toString(),
       icon: AlertTriangle,
       trend: "+8%",
       trendUp: true,
@@ -84,19 +97,48 @@ export default function Dashboard() {
     },
     {
       title: "Active Cases",
-      value: "47",
+      value: activeCases.toString(),
       icon: Activity,
       trend: "-5%",
       trendUp: false,
     },
     {
       title: "Avg Risk Score",
-      value: "58",
+      value: avgRiskScore.toString(),
       icon: TrendingUp,
       trend: "+3%",
       trendUp: true,
     },
   ];
+
+  // Prepare patient data for PatientCard
+  const preparePatientData = (patient: Patient) => {
+    const daysAgo = patient.lastAssessment 
+      ? Math.floor((Date.now() - new Date(patient.lastAssessment).getTime()) / (1000 * 60 * 60 * 24))
+      : null;
+    
+    return {
+      id: patient.id,
+      name: patient.name,
+      age: patient.age,
+      gender: patient.gender,
+      riskScore: patient.riskScore || 0,
+      status: patient.status as any,
+      lastAssessment: daysAgo ? `${daysAgo} days ago` : "Never",
+      bmi: patient.bmi ? parseFloat(patient.bmi) : 0,
+      trend: "stable" as const, // Could be calculated from historical data
+    };
+  };
+
+  if (isLoading) {
+    return (
+      <div className="space-y-6">
+        <div className="text-center py-12">
+          <p className="text-muted-foreground">Loading dashboard...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -166,11 +208,11 @@ export default function Dashboard() {
           <h2 className="text-xl font-semibold">High Risk Patients</h2>
           <div className="space-y-3">
             {patients
-              .filter((p) => p.riskScore >= 60)
+              .filter((p) => p.riskScore && p.riskScore >= 60)
               .map((patient) => (
                 <PatientCard
                   key={patient.id}
-                  {...patient}
+                  {...preparePatientData(patient)}
                   onClick={() => setLocation(`/patient/${patient.id}`)}
                 />
               ))}

@@ -1,87 +1,53 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { PatientCard } from "@/components/patient-card";
+import { AddPatientDialog } from "@/components/add-patient-dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Search, Plus } from "lucide-react";
+import { Search } from "lucide-react";
 import { useLocation } from "wouter";
+import type { Patient } from "@shared/schema";
 
 export default function Patients() {
   const [searchQuery, setSearchQuery] = useState("");
+  const [patients, setPatients] = useState<Patient[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [, setLocation] = useLocation();
 
-  //todo: remove mock functionality
-  const patients = [
-    {
-      id: "1",
-      name: "Sarah Johnson",
-      age: 45,
-      gender: "Female",
-      riskScore: 72,
-      status: "moderate" as const,
-      lastAssessment: "2 days ago",
-      bmi: 17.5,
-      trend: "up" as const,
-    },
-    {
-      id: "2",
-      name: "Michael Chen",
-      age: 38,
-      gender: "Male",
-      riskScore: 85,
-      status: "severe" as const,
-      lastAssessment: "1 day ago",
-      bmi: 16.2,
-      trend: "up" as const,
-    },
-    {
-      id: "3",
-      name: "Emma Wilson",
-      age: 52,
-      gender: "Female",
-      riskScore: 42,
-      status: "mild" as const,
-      lastAssessment: "3 days ago",
-      bmi: 18.9,
-      trend: "down" as const,
-    },
-    {
-      id: "4",
-      name: "James Smith",
-      age: 29,
-      gender: "Male",
-      riskScore: 25,
-      status: "normal" as const,
-      lastAssessment: "1 week ago",
-      bmi: 20.5,
-      trend: "stable" as const,
-    },
-    {
-      id: "5",
-      name: "Lisa Anderson",
-      age: 61,
-      gender: "Female",
-      riskScore: 68,
-      status: "moderate" as const,
-      lastAssessment: "3 days ago",
-      bmi: 18.1,
-      trend: "up" as const,
-    },
-    {
-      id: "6",
-      name: "David Martinez",
-      age: 43,
-      gender: "Male",
-      riskScore: 55,
-      status: "mild" as const,
-      lastAssessment: "5 days ago",
-      bmi: 19.2,
-      trend: "down" as const,
-    },
-  ];
+  const fetchPatients = async () => {
+    try {
+      const response = await fetch("/api/patients");
+      if (response.ok) {
+        const data = await response.json();
+        setPatients(data);
+      }
+    } catch (error) {
+      console.error("Failed to fetch patients:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchPatients();
+  }, []);
 
   const filteredPatients = patients.filter((patient) =>
     patient.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
+
+  const transformedPatients = filteredPatients.map((patient) => ({
+    id: patient.id,
+    name: patient.name,
+    age: patient.age,
+    gender: patient.gender,
+    riskScore: patient.riskScore || 0,
+    status: (patient.status as any) || "normal",
+    lastAssessment: patient.lastAssessment 
+      ? `${Math.floor((Date.now() - new Date(patient.lastAssessment).getTime()) / (1000 * 60 * 60 * 24))} days ago`
+      : "Never",
+    bmi: patient.bmi ? parseFloat(patient.bmi.toString()) : 0,
+    trend: "stable" as const,
+  }));
 
   return (
     <div className="space-y-6">
@@ -94,10 +60,7 @@ export default function Patients() {
             Manage and monitor all patients
           </p>
         </div>
-        <Button data-testid="button-add-patient">
-          <Plus className="h-4 w-4 mr-2" />
-          Add Patient
-        </Button>
+        <AddPatientDialog onPatientAdded={fetchPatients} />
       </div>
 
       <div className="relative">
@@ -111,19 +74,27 @@ export default function Patients() {
         />
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {filteredPatients.map((patient) => (
-          <PatientCard
-            key={patient.id}
-            {...patient}
-            onClick={() => setLocation(`/patient/${patient.id}`)}
-          />
-        ))}
-      </div>
-
-      {filteredPatients.length === 0 && (
+      {isLoading ? (
         <div className="text-center py-12">
-          <p className="text-muted-foreground">No patients found</p>
+          <p className="text-muted-foreground">Loading patients...</p>
+        </div>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {transformedPatients.map((patient) => (
+            <PatientCard
+              key={patient.id}
+              {...patient}
+              onClick={() => setLocation(`/patient/${patient.id}`)}
+            />
+          ))}
+        </div>
+      )}
+
+      {!isLoading && transformedPatients.length === 0 && (
+        <div className="text-center py-12">
+          <p className="text-muted-foreground">
+            {searchQuery ? "No patients found" : "No patients registered yet"}
+          </p>
         </div>
       )}
     </div>

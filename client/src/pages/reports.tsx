@@ -22,6 +22,50 @@ import {
 
 export default function Reports() {
   const [timeRange, setTimeRange] = useState("30");
+  const [isExporting, setIsExporting] = useState(false);
+
+  const handleExportReport = async () => {
+    setIsExporting(true);
+    try {
+      // Fetch patient data for the report
+      const response = await fetch("/api/patients");
+      const patients = await response.json();
+      
+      // Create CSV content
+      const headers = ["Name", "Age", "Gender", "Weight", "Height", "BMI", "Risk Score", "Status", "Last Assessment"];
+      const csvContent = [
+        headers.join(","),
+        ...patients.map((patient: any) => [
+          patient.name,
+          patient.age,
+          patient.gender,
+          patient.weight || "N/A",
+          patient.height || "N/A", 
+          patient.bmi || "N/A",
+          patient.riskScore || "N/A",
+          patient.status,
+          patient.lastAssessment ? new Date(patient.lastAssessment).toLocaleDateString() : "N/A"
+        ].join(","))
+      ].join("\n");
+      
+      // Create and download CSV file
+      const blob = new Blob([csvContent], { type: "text/csv" });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `patient-report-${new Date().toISOString().split('T')[0]}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+      
+    } catch (error) {
+      console.error("Error exporting report:", error);
+      alert("Failed to export report");
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   const summaryStats = [
     {
@@ -98,9 +142,13 @@ export default function Reports() {
               <SelectItem value="365">Last year</SelectItem>
             </SelectContent>
           </Select>
-          <Button data-testid="button-export-report">
+          <Button 
+            data-testid="button-export-report"
+            onClick={handleExportReport}
+            disabled={isExporting}
+          >
             <Download className="h-4 w-4 mr-2" />
-            Export Report
+            {isExporting ? "Exporting..." : "Export Report"}
           </Button>
         </div>
       </div>
